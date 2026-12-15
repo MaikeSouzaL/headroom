@@ -1,14 +1,17 @@
 ; Instalador do Headroom (Inno Setup 6).
 ; Gerado por build\publish.ps1, que passa /DPublishDir=<pasta do dotnet publish>.
+;
+; O instalador leva o app em pasta (self-contained, ReadyToRun), não o Headroom.exe portátil de arquivo único:
+; sem descompactar tudo a cada abertura, o app abre mais rápido e usa menos memória.
 
 #define AppName "Headroom"
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.1.0"
 #endif
 #define AppPublisher "Headroom"
 #define AppExe "Headroom.exe"
 #ifndef PublishDir
-  #define PublishDir "..\artifacts\publish"
+  #define PublishDir "..\artifacts\app"
 #endif
 
 [Setup]
@@ -30,8 +33,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; O app roda como asInvoker; o instalador precisa de admin só para gravar em Arquivos de Programas.
 PrivilegesRequired=admin
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequiredOverridesAllowed=commandline dialog
 MinVersion=10.0.17763
+; Se o Headroom estiver aberto, o [Code] abaixo pede para ele sair; o que sobrar o Windows fecha.
+CloseApplications=yes
+RestartApplications=no
 
 [Languages]
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
@@ -40,9 +46,7 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#PublishDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#PublishDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
-Source: "{#PublishDir}\Rules\*"; DestDir: "{app}\Rules"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -56,3 +60,47 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; Remove as tarefas agendadas criadas pelo app (se existirem).
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Headroom\Limpeza agendada"" /F"; Flags: runhidden; RunOnceId: "DelCleanupTask"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Headroom\Alerta de espaço livre"" /F"; Flags: runhidden; RunOnceId: "DelSpaceTask"
+
+[Code]
+const
+  EVENT_MODIFY_STATE = $0002;
+
+function OpenEvent(dwDesiredAccess: DWORD; bInheritHandle: BOOL; lpName: string): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(hEvent: THandle): BOOL;
+  external 'SetEvent@kernel32.dll stdcall';
+function ResetEvent(hEvent: THandle): BOOL;
+  external 'ResetEvent@kernel32.dll stdcall';
+function CloseHandle(hObject: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+{ Pede para o Headroom aberto (janela ou monitor na bandeja) sair: cada processo escuta o evento Local\Headroom.Sair. }
+procedure CloseRunningHeadroom();
+var
+  Handle: THandle;
+begin
+  Handle := OpenEvent(EVENT_MODIFY_STATE, False, 'Local\Headroom.Sair');
+  if Handle <> 0 then
+  begin
+    SetEvent(Handle);
+    Sleep(2000);
+    ResetEvent(Handle);
+    CloseHandle(Handle);
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  CloseRunningHeadroom();
+  Result := '';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    CloseRunningHeadroom();
+    { Monitor na bandeja: tira a entrada "iniciar com o Windows" criada pelo app. }
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Headroom (monitor)');
+  end;
+end;

@@ -10,8 +10,10 @@ otimização, feito em C# .NET 8 + WPF (MVVM), com interface toda em português 
 
 Baixe a versão mais recente em **[Releases](https://github.com/MaikeSouzaL/headroom/releases/latest)**:
 
-- **Headroom-Setup-x.y.z.exe**: instalador (Menu Iniciar, Área de Trabalho opcional e desinstalação pelo Windows).
-- **Headroom.exe**: versão portátil, um único arquivo que é só abrir.
+- **Headroom-Setup-x.y.z.exe** (recomendado): instalador (Menu Iniciar, Área de Trabalho opcional e desinstalação
+  pelo Windows). Instala o app em pasta, já compilado para o processador (ReadyToRun): abre mais rápido e usa menos
+  memória que a versão portátil.
+- **Headroom.exe**: versão portátil, um único arquivo que é só abrir (ele se descompacta na memória a cada abertura).
 
 Nenhum dos dois precisa do .NET instalado. Como os arquivos ainda não têm assinatura digital, o Windows pode
 mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
@@ -33,8 +35,15 @@ mostrar "O Windows protegeu o computador": clique em **Mais informações → Ex
 | **Desempenho** | **Monitor** ao vivo (CPU e RAM dos últimos 60 s, standby/cache, memória comprometida, processos/threads/handles) com recomendações do que fazer agora. **Liberar memória** honesto: reduz a memória dos programas em segundo plano (menos o que você está usando) e, como administrador, esvazia o cache em espera e o cache de arquivos — com o aviso de que só ajuda quando a RAM está quase cheia. **Processos**: CPU (média dos últimos segundos), memória, disco/s e prioridade de cada um; aponta os que estão pesando ou "Não respondendo"; finalizar (com confirmação), baixar prioridade ou abrir o local; processos do Windows protegidos. **Inicialização** reversível (registro, pasta Inicializar e tarefas no logon). **Ajustes** reversíveis com backup dos valores anteriores: transparência, animações, atraso de menus, atraso da inicialização, apps da Store em segundo plano, gravação do Game Bar, Modo de Jogo, sugestões/apps promovidos e pesquisa na web do Iniciar. **Energia**: plano de energia. |
 | **Programas** | Instalados (registro HKLM/HKCU 32/64 bits) com tamanho real, data de instalação e último uso estimado. **Desinstalação completa**: abre o desinstalador oficial, espera ele terminar (inclusive os que se copiam para a pasta temporária) e procura o que sobrou: pasta de instalação, pastas em Arquivos de Programas/ProgramData/AppData/Menu Iniciar, atalhos, chaves do registro (Software, App Paths, "Abrir com"), itens de inicialização, entrada de desinstalação órfã, tarefas agendadas e serviços. Itens identificados com segurança vêm marcados; nomes só parecidos vêm como "Revisar". Nada que outro programa instalado use é sugerido. Remoção: arquivos para a Lixeira, registro com backup `.reg` (desfazer na tela Registro), cópia do XML das tarefas e da chave dos serviços. Se o desinstalador sumiu, oferece remover só os rastros. Também: apps da Store e bloatware; recursos opcionais e idiomas não usados; restos antigos de programas (com o motivo). |
 | **Registro** | Desativado por padrão. Só itens comprovadamente órfãos, backup `.reg` obrigatório e "Desfazer". |
+| **Limpeza turbo** | No Início, em 1 clique e sem escanear o disco: roda só as regras seguras que já vêm marcadas (fora Privacidade, Avançado, Arquivos do usuário e a Lixeira), mostra quanto vai liberar e pergunta se manda para a Lixeira ou exclui de vez. Não fecha programas abertos: o que estiver em uso é pulado. |
+| **Monitor na bandeja** | Opcional, nas Configurações: ícone ao lado do relógio que inicia com o Windows, confere o espaço livre a cada 5 minutos, avisa quando um disco passa do limite e mostra o livre de cada disco no menu. Pode rodar a limpeza turbo sozinho quando o disco do sistema passa do limite (no máximo 1 vez por dia, excluindo de vez, porque a Lixeira não liberaria espaço). |
+| **Atualizações** | Programas com versão nova disponível no winget; atualiza os marcados um por vez, com botão para parar depois do atual. |
+| **Menu e serviços** | Desliga, sem apagar, itens do menu do botão direito do Explorer e serviços instalados por outros programas, e volta a ligar quando quiser. Itens e serviços do Windows ficam protegidos. |
+| **Extensões** | Extensões do Chrome, Edge, Brave, Opera, Vivaldi, Chromium e Firefox em todos os perfis, com tamanho, data da última atualização e aviso das que têm acesso amplo. A remoção é feita no próprio navegador (o botão abre a página da extensão no perfil certo), que protege as extensões com assinatura de integridade. |
+| **Fotos parecidas** | Fotos quase iguais (rajadas, cópias redimensionadas ou salvas de novo, pequenas edições), comparadas por hash perceptual com 3 níveis de sensibilidade e cache dos hashes. As apagadas vão para a Lixeira e cada grupo sempre mantém pelo menos uma foto. |
+| **Triturador** | Apaga arquivos sem chance de recuperação (sobrescreve o conteúdo em 1 ou 3 passagens antes de apagar) e limpa o espaço livre de um disco. Em SSD a tela avisa que isso não é garantido, por causa do wear leveling. |
 | **Histórico** | Evolução do espaço livre (gráfico de linha), scans e limpezas anteriores. |
-| **Extras** | Tema claro/escuro seguindo o Windows, limpeza agendada (Agendador de Tarefas) com notificação, alerta de pouco espaço, linha de comando, instalador Inno Setup. |
+| **Extras** | Tema claro/escuro seguindo o Windows, limpeza agendada (Agendador de Tarefas) com notificação, alerta de pouco espaço, monitor na bandeja, linha de comando, instalador Inno Setup. |
 
 ### Telas
 
@@ -77,14 +86,23 @@ sistema ficam indisponíveis; o botão **Reiniciar como administrador** pede ele
 powershell -ExecutionPolicy Bypass -File build\publish.ps1
 ```
 
-Gera `artifacts\publish\Headroom.exe` (self-contained, single-file, win-x64 — não precisa do .NET
-instalado) e, se o Inno Setup 6 estiver instalado, `artifacts\installer\Headroom-Setup-<versão>.exe`.
+Gera duas versões, nenhuma precisa do .NET instalado:
+
+- `artifacts\publish\Headroom.exe`: portátil (self-contained, single-file, win-x64).
+- `artifacts\app\`: o app em pasta com ReadyToRun, que é o que vai no instalador. Sem a descompactação do
+  arquivo único, abre mais rápido e usa menos memória.
+
+Se o Inno Setup 6 estiver instalado, gera também `artifacts\installer\Headroom-Setup-<versão>.exe`.
 Equivalente manual:
 
 ```powershell
-dotnet publish src\Headroom.App -c Release -r win-x64 --self-contained true `
+dotnet publish src\Headroom.App -c Release -r win-x64 --self-contained true -o artifacts\publish `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+dotnet publish src\Headroom.App -c Release -r win-x64 --self-contained true -o artifacts\app -p:PublishReadyToRun=true
 ```
+
+O instalador fecha o Headroom aberto (inclusive o monitor na bandeja) antes de atualizar, e o desinstalador
+também tira a entrada de iniciar com o Windows do monitor.
 
 Para publicar uma versão nova no GitHub, envie uma tag `vX.Y.Z` (por exemplo, `git tag v1.0.1` e
 `git push origin v1.0.1`). A Action [Release](.github/workflows/release.yml) roda os testes, gera o `.exe`
@@ -96,6 +114,7 @@ e o instalador com essa versão e cria o release com os dois arquivos e o SHA-25
 Headroom.exe --profile rapida --silent --log      limpeza sem interface (rapida|completa|dev|gamer|personalizada)
 Headroom.exe --check-space --notify               verifica espaço livre e avisa abaixo do limite
 Headroom.exe --scan D:\Projetos                   escaneia e mostra um resumo no console
+Headroom.exe --tray                               só o monitor na bandeja, sem abrir a janela (usado ao iniciar com o Windows)
 Headroom.exe --help
 ```
 
@@ -181,10 +200,11 @@ Headroom.sln
 │  ├─ Scanning/      DiskScanner, ScanEnumerator, ScanNode, LargestFilesTracker (min-heap),
 │  │                 CategoryClassifier, DevArtifactDetector, RecoverableSpaceEstimator, NamePool,
 │  │                 ScanArchive (análises salvas .hrscan), RecycleBinPath
-│  ├─ Drives/        DriveService (SSD/HD/USB via IOCTL_STORAGE_QUERY_PROPERTY)
-│  ├─ Duplicates/    DuplicateFinder (tamanho → xxHash64 do início e do fim → xxHash128)
+│  ├─ Drives/        DriveService (SSD/HD/USB via IOCTL_STORAGE_QUERY_PROPERTY), LowSpaceMonitor
+│  ├─ Duplicates/    DuplicateFinder (tamanho → xxHash64 do início e do fim → xxHash128),
+│  │                 SimilarImageFinder (fotos parecidas por dHash, com cache)
 │  ├─ Treemap/       SquarifiedLayout (algoritmo de Bruls, Huizing e van Wijk)
-│  ├─ Cleanup/       ICleanupRule, CleanupEngine, PathRule, CommandRule, regras especiais,
+│  ├─ Cleanup/       ICleanupRule, CleanupEngine, TurboCleanup, PathRule, CommandRule, regras especiais,
 │  │   ├─ Safety/    ProtectedPaths (lista negra), DeletionGuard
 │  │   ├─ Deletion/  FileDeleter (Lixeira/permanente, arquivos em uso, links), FileProbe
 │  │   ├─ Catalog/   catálogo embutido por categoria (Sistema, Navegadores, Apps, Dev...)
@@ -192,8 +212,10 @@ Headroom.sln
 │  │   └─ Logging/   CleanupLog
 │  ├─ Diagnostics/   DiagnosticEngine (saúde do PC)       ├─ Repairs/       RepairCatalog
 │  ├─ Optimization/  StartupManager, SystemInfo, ProcessMonitor, MemoryOptimizer,
-│  │                 PerformanceTweaks (backup/desfazer), PerformanceAdvisor
-│  ├─ Programs/      instalados, Store, órfãos, desinstalação completa (rastros + remoção segura)
+│  │                 PerformanceTweaks (backup/desfazer), PerformanceAdvisor, ContextMenuManager, ServicesManager
+│  ├─ Programs/      instalados, Store, órfãos, desinstalação completa (rastros + remoção segura), ProgramUpdates (winget)
+│  ├─ Privacy/       BrowserExtensions (extensões dos navegadores e permissões)
+│  ├─ Security/      FileShredder, FreeSpaceWiper (triturador)
 │  ├─ RegistryCleanup/ RegistryCleaner (backup/desfazer)  ├─ Reports/       HTML e CSV
 │  ├─ History/       HistoryStore (JSON)                  ├─ Settings/      AppSettings, AppPaths
 │  ├─ Scheduling/    ScheduledTasks (schtasks)            ├─ Cli/           CommandLineOptions
@@ -201,11 +223,12 @@ Headroom.sln
 ├─ src/Headroom.App           (WPF + WPF-UI + LiveCharts2, MVVM com CommunityToolkit.Mvvm)
 │  ├─ Views/ + ViewModels/  uma página por item do menu; MainViewModel faz a navegação
 │  ├─ Controls/TreemapCanvas  treemap desenhado em OnRender com cache (DrawingGroup)
-│  ├─ Services/   AppServices (composição), DialogService, ShellService, ThemeService, ScanSession
+│  ├─ Services/   AppServices (composição), DialogService, ShellService, ThemeService, ScanSession,
+│  │              TrayIcon (Shell_NotifyIcon, sem WinForms) e TrayService (monitor na bandeja)
 │  └─ Cli/        CliRunner (modo linha de comando) e NotificationWindow
 ├─ tests/Headroom.Tests       (xUnit — pastas temporárias geradas nos testes)
 ├─ Rules/                       regras JSON de exemplo
-├─ build/publish.ps1            publicação single-file + instalador
+├─ build/publish.ps1            publicação portátil (single-file) + app em pasta + instalador
 └─ installer/Headroom.iss     script do Inno Setup
 ```
 
@@ -236,7 +259,8 @@ pelo NTFS/CompactOS. A Visão geral explica a diferença a cada scan.
 ## Dados do aplicativo
 
 `%LOCALAPPDATA%\Headroom\`: `settings.json`, `historico.json`, `analises\` (análises salvas, `.hrscan`),
-`logs\`, `registro-backups\` (registro, desinstalações e ajustes), `ajustes-backup.json`, `Rules\`.
+`logs\`, `registro-backups\` (registro, desinstalações e ajustes), `ajustes-backup.json`, `Rules\`,
+`fotos-parecidas-cache.bin` (hashes das Fotos parecidas).
 
 ## Limitações conhecidas
 
