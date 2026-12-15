@@ -43,6 +43,38 @@ internal sealed class HardLinkSet
         return (Volatile.Read(ref page[bit >> 6]) & (1L << (bit & 63))) != 0;
     }
 
+    /// <summary>Desmarca o arquivo (ex.: contado antes da hora num lote que não saiu).</summary>
+    public void Remove(uint volumeSerial, long fileId)
+    {
+        long record = fileId & RecordMask;
+        if (_pages.TryGetValue((volumeSerial, record >> PageBits), out var page))
+        {
+            int bit = (int)(record & PageMask);
+            Interlocked.And(ref page[bit >> 6], ~(1L << (bit & 63)));
+        }
+    }
+
+    /// <summary>Desmarca todos os arquivos de <paramref name="other"/>.</summary>
+    public void ExceptWith(HardLinkSet other)
+    {
+        foreach (var (key, source) in other._pages)
+        {
+            if (!_pages.TryGetValue(key, out var page))
+            {
+                continue;
+            }
+
+            for (int i = 0; i < source.Length; i++)
+            {
+                long bits = Volatile.Read(ref source[i]);
+                if (bits != 0)
+                {
+                    Interlocked.And(ref page[i], ~bits);
+                }
+            }
+        }
+    }
+
     /// <summary>Marca todos os arquivos de <paramref name="other"/> (ex.: os de uma pasta que acabou de sair).</summary>
     public void UnionWith(HardLinkSet other)
     {

@@ -217,6 +217,9 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageActivated
     private bool _loaded;
     private CancellationTokenSource? _cts;
 
+    /// <summary>A última limpeza mandou para a Lixeira mais do que cabia nela (aviso no resumo).</summary>
+    private bool _recycleBinOverflow;
+
     public CleanupViewModel(AppServices services)
     {
         _services = services;
@@ -240,7 +243,13 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageActivated
     [NotifyCanExecuteChangedFor(nameof(CleanCommand))]
     private bool _hasAnalysis;
 
+    /// <summary>Linha de cima do progresso (ex.: "Limpando: 45 GB de 210 GB · faltam 165 GB").</summary>
+    [ObservableProperty] private string _progressTitle = string.Empty;
+
+    /// <summary>Linha de baixo do progresso (regra atual e o que ela está fazendo).</summary>
     [ObservableProperty] private string _progressText = string.Empty;
+
+    [ObservableProperty] private string _progressPercentText = string.Empty;
     [ObservableProperty] private double _progressValue;
     [ObservableProperty] private string _totalText = "Marque as regras e clique em \"Analisar\" para ver o tamanho de cada uma.";
     [ObservableProperty] private string _rulesInfo = string.Empty;
@@ -391,10 +400,24 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageActivated
         var byRule = rules.ToDictionary(r => r.Rule);
         // Mostra as regras que ainda estão rodando (não a última que reportou, que pode já ter terminado).
         var running = new AnalysisProgressTracker();
+        int analyzed = 0;
+        ProgressTitle = CleanupEngine.AnalyzingDetail;
+        ProgressText = $"0 de {rules.Count} regras analisadas";
+        ProgressPercentText = CleanupProgressText.Percent(0);
+        ProgressValue = 0;
         var progress = new Progress<CleanupProgress>(p =>
         {
-            ProgressText = running.Update(p);
-            ProgressValue = p.Fraction;
+            ProgressTitle = running.Update(p);
+
+            // Os avisos de várias regras em paralelo podem chegar fora de ordem: o contador só avança.
+            if (p.StepsDone > analyzed)
+            {
+                analyzed = p.StepsDone;
+                var counted = p with { StepsDone = analyzed, Fraction = analyzed / (double)Math.Max(1, p.StepsTotal) };
+                ProgressText = CleanupProgressText.AnalysisDetail(counted);
+                ProgressPercentText = CleanupProgressText.Percent(counted.Fraction);
+                ProgressValue = counted.Fraction;
+            }
         });
 
         // Cada regra mostra o resultado assim que termina, sem esperar as demais.
@@ -427,10 +450,17 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageActivated
             }
 
             IsBusy = false;
-            ProgressValue = 0;
-            ProgressText = string.Empty;
+            ResetProgress();
             RefreshTotals();
         }
+    }
+
+    private void ResetProgress()
+    {
+        ProgressValue = 0;
+        ProgressTitle = string.Empty;
+        ProgressText = string.Empty;
+        ProgressPercentText = string.Empty;
     }
 
     private bool CanClean() => !IsBusy && HasAnalysis;
@@ -451,12 +481,18 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageActivated
         bool hasAdvanced = ready.Any(r => r.Rule.Risk == RiskLevel.Advanced);
         bool hasPermanentRules = ready.Any(r => r.IsPermanent);
         var mode = UsePermanentDeletion ? DeletionMode.Permanent : DeletionMode.RecycleBin;
+        var recycleWarnings = mode == DeletionMode.RecycleBin ? RecycleBinWarnings(ready) : new List<string>();
 
         string message =
             $"{ready.Count} limpeza(s), cerca de {ByteSize.Format(total)}.\n\n" +
             (mode == DeletionMode.RecycleBin
                 ? "Os arquivos vão para a Lixeira (você pode restaurá-los). O espaço só é liberado ao esvaziar a Lixeira."
                 : "EXCLUSÃO PERMANENTE: os arquivos NÃO vão para a Lixeira e não podem ser recuperados.") +
+            TimeEstimateText(ready, mode) +
+            (recycleWarnings.Count > 0
+                ? "\n\nATENÇÃO: " + string.Join("\n\nATENÇÃO: ", recycleWarnings) +
+                  "\n\nPara caches e temporários, \"Excluir permanentemente\" dá no mesmo."
+                : string.Empty) +
             (hasPermanentRules ? "\n\nAlgumas regras sempre excluem de forma permanente (ex.: Lixeira, Windows.old, comandos do sistema)." : string.Empty) +
             (hasAdvanced ? "\n\nHá itens AVANÇADOS. " + (CreateRestorePoint && IsAdministrator
                 ? "Um ponto de restauração será criado antes."
@@ -464,30 +500,41 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageActivated
             (notAnalyzed.Count > 0 ? $"\n\n{notAnalyzed.Count} regra(s) marcada(s) sem análise serão ignoradas." : string.Empty);
 
         if (!await _services.Dialogs.ConfirmAsync("Confirmar limpeza", message,
-                mode == DeletionMode.Permanent ? "Excluir permanentemente" : "Limpar", danger: mode == DeletionMode.Permanent || hasAdvanced))
+                mode == DeletionMode.Permanent ? "Excluir permanentemente" : "Limpar",
+                danger: mode == DeletionMode.Permanent || hasAdvanced || recycleWarnings.Count > 0))
         {
             return;
         }
+
+        _recycleBinOverflow = recycleWarnings.Count > 0;
 
         SaveCustomSelection();
         IsBusy = true;
         HasSummary = false;
         _cts = new CancellationTokenSource();
+        ProgressTitle = CleanupProgressText.CleaningTitle(new CleanupProgress(string.Empty, string.Empty, 0, 0, total, 0, ready.Count));
+        ProgressText = "Preparando…";
+        ProgressPercentText = CleanupProgressText.Percent(0);
+        ProgressValue = 0;
         var progress = new Progress<CleanupProgress>(p =>
         {
-            ProgressText = $"{p.RuleName}: {p.Detail}";
+            ProgressTitle = CleanupProgressText.CleaningTitle(p);
+            ProgressText = CleanupProgressText.CleaningDetail(p);
+            ProgressPercentText = CleanupProgressText.Percent(p.Fraction);
             ProgressValue = p.Fraction;
         });
 
         try
         {
             var engine = new CleanupEngine(NewContext());
+            // Um por limpeza: "Aplicar para todos" vale só para esta rodada.
+            var processPrompt = new ProcessDecisionPrompt(AskAboutProcessesAsync);
             var summary = await engine.CleanAsync(ready.Select(r => r.Analysis!).ToList(), new CleanupRunOptions
             {
                 Mode = mode,
                 CreateRestorePoint = CreateRestorePoint,
                 IsAdministrator = IsAdministrator,
-                OnProcessesRunning = AskAboutProcessesAsync,
+                OnProcessesRunning = processPrompt.DecideAsync,
             }, progress, _cts.Token);
 
             ShowSummary(summary);
@@ -508,13 +555,12 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageActivated
         finally
         {
             IsBusy = false;
-            ProgressValue = 0;
-            ProgressText = string.Empty;
+            ResetProgress();
             RefreshTotals();
         }
     }
 
-    private Task<ProcessDecision> AskAboutProcessesAsync(ICleanupRule rule, IReadOnlyList<RunningProcessInfo> running)
+    private Task<ProcessAnswer> AskAboutProcessesAsync(ICleanupRule rule, IReadOnlyList<RunningProcessInfo> running)
     {
         return Application.Current.Dispatcher.InvokeAsync(async () =>
         {
@@ -522,14 +568,16 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageActivated
             string message = rule.RequiresProcessesClosed
                 ? $"Para \"{rule.Name}\", feche: {names}.\n\nDeseja que o Headroom feche agora? Trabalhos não salvos nesses programas podem ser perdidos."
                 : $"\"{rule.Name}\" funciona melhor com {names} fechado(s). Com o programa aberto, os arquivos em uso são pulados.";
-            var choice = await _services.Dialogs.ChooseAsync("Programa aberto", message, "Fechar e continuar",
+            var (choice, applyToAll) = await _services.Dialogs.ChooseWithCheckBoxAsync("Programa aberto", message,
+                "Aplicar para todos nesta limpeza", "Fechar e continuar",
                 rule.RequiresProcessesClosed ? null : "Continuar sem fechar", "Pular esta limpeza");
-            return choice switch
+            var decision = choice switch
             {
                 DialogChoice.Primary => ProcessDecision.CloseAndContinue,
                 DialogChoice.Secondary => ProcessDecision.ContinueWithout,
                 _ => ProcessDecision.Skip,
             };
+            return new ProcessAnswer(decision, applyToAll);
         }).Task.Unwrap();
     }
 
@@ -554,10 +602,88 @@ public sealed partial class CleanupViewModel : ObservableObject, IPageActivated
             details.Add(summary.RestorePointMessage);
         }
 
+        if (_recycleBinOverflow && summary.BytesMovedToRecycleBin > 0)
+        {
+            details.Add("A seleção era maior que a Lixeira: para caber, o Windows apagou de vez os itens mais antigos dela " +
+                        "e os maiores que o limite. Esses não podem ser restaurados.");
+        }
+
         SummaryDetails = string.Join("\n", details);
         SummaryLogPath = summary.LogPath;
         SummaryHasRecycleBin = summary.BytesMovedToRecycleBin > 0;
         HasSummary = true;
+    }
+
+    /// <summary>
+    /// Avisos para a confirmação: por disco, o que vai para a Lixeira e não cabe no espaço livre dela (regras que
+    /// sempre excluem de vez e comandos ficam de fora).
+    /// </summary>
+    private static List<string> RecycleBinWarnings(IEnumerable<CleanupRuleViewModel> rules)
+    {
+        var bytesByDrive = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rule in rules.Where(r => !r.IsPermanent && r.Analysis is { IsAction: false }))
+        {
+            foreach (var item in rule.Analysis!.Items.Where(i => i.IsSelected))
+            {
+                string? root = LocalRoot(item.Path);
+                if (root is not null)
+                {
+                    bytesByDrive[root] = bytesByDrive.GetValueOrDefault(root) + item.Size;
+                }
+            }
+        }
+
+        var warnings = new List<string>();
+        foreach (var (root, bytes) in bytesByDrive.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            string? warning = RecycleBinCapacity.Warning(root.TrimEnd('\\'), bytes, RecycleBinCapacity.For(root));
+            if (warning is not null)
+            {
+                warnings.Add(warning);
+            }
+        }
+
+        return warnings;
+    }
+
+    /// <summary>
+    /// Linha com o tempo estimado, só quando passa de 2 minutos: a Lixeira do Windows leva ~0,3 s por pasta, então
+    /// milhares de itens pequenos (ex.: %TEMP%) ou caches com milhões de arquivos (uv) podem levar muito tempo.
+    /// </summary>
+    private static string TimeEstimateText(IEnumerable<CleanupRuleViewModel> rules, DeletionMode mode)
+    {
+        var items = rules.Where(r => r.Analysis is { IsAction: false })
+            .SelectMany(r => r.Analysis!.Items.Where(i => i.IsSelected).Select(i => (i, r.IsPermanent)));
+        var (chosen, permanent) = CleanupTimeEstimate.Total(items, mode == DeletionMode.RecycleBin);
+        if (chosen.TotalMinutes < 2)
+        {
+            return string.Empty;
+        }
+
+        string text = $"\n\nTempo estimado: cerca de {ByteSize.FormatDuration(chosen)}";
+        if (mode == DeletionMode.RecycleBin)
+        {
+            text += " (a Lixeira do Windows confere pasta por pasta e arquivo por arquivo)";
+            if (permanent.TotalSeconds < chosen.TotalSeconds * 0.5)
+            {
+                text += $"; com \"Excluir permanentemente\", cerca de {ByteSize.FormatDuration(permanent)}";
+            }
+        }
+
+        return text + ". Dá para cancelar a qualquer momento.";
+    }
+
+    private static string? LocalRoot(string path)
+    {
+        try
+        {
+            string? root = Path.GetPathRoot(path);
+            return string.IsNullOrEmpty(root) || root.StartsWith(@"\\", StringComparison.Ordinal) ? null : root;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 
     private void SaveCustomSelection()

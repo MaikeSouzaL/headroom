@@ -131,7 +131,9 @@ public sealed class CleanupEngine
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                progress?.Report(new CleanupProgress(rule.Name, AnalyzingDetail, done / (double)Math.Max(1, list.Count)));
+                int started = Volatile.Read(ref done);
+                progress?.Report(new CleanupProgress(rule.Name, AnalyzingDetail, started / (double)Math.Max(1, list.Count),
+                    StepsDone: started, StepsTotal: list.Count));
                 results[index] = await rule.AnalyzeAsync(_context, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -145,7 +147,8 @@ public sealed class CleanupEngine
             finally
             {
                 int finished = Interlocked.Increment(ref done);
-                progress?.Report(new CleanupProgress(rule.Name, AnalyzedDetail, finished / (double)Math.Max(1, list.Count)));
+                progress?.Report(new CleanupProgress(rule.Name, AnalyzedDetail, finished / (double)Math.Max(1, list.Count),
+                    StepsDone: finished, StepsTotal: list.Count));
                 if (results[index] is { } analysis)
                 {
                     completed?.Report(analysis);
@@ -180,11 +183,14 @@ public sealed class CleanupEngine
         var work = ExecutionOrder(analyses.Where(a => a.HasWork && !a.Rule.IsInformational)).ToList();
         log.Info($"Modo: {(options.Mode == DeletionMode.RecycleBin ? "mover para a Lixeira" : "exclusão permanente")}. Regras: {work.Count}.");
 
+        // A barra avança pelo tamanho de cada regra (não pelo número de regras).
+        var plan = new CleanupProgressPlan(work.Select(a => a.SelectedBytes).ToList());
+
         if (options.CreateRestorePoint && work.Any(a => a.Rule.Risk == RiskLevel.Advanced))
         {
             if (options.IsAdministrator)
             {
-                progress?.Report(new CleanupProgress("Ponto de restauração", "Criando ponto de restauração…", 0));
+                progress?.Report(plan.At(0, "Ponto de restauração", "Criando ponto de restauração…", 0));
                 var (ok, message) = await RestorePointService.CreateAsync("Headroom - antes da limpeza avançada", cancellationToken)
                     .ConfigureAwait(false);
                 summary.RestorePointMessage = message;
@@ -206,7 +212,8 @@ public sealed class CleanupEngine
                 break;
             }
 
-            progress?.Report(new CleanupProgress(rule.Name, "Preparando…", i / (double)work.Count));
+            int index = i;
+            progress?.Report(plan.At(index, rule.Name, "Preparando…", 0));
 
             if (rule.ProcessesToClose.Count > 0)
             {
@@ -219,7 +226,7 @@ public sealed class CleanupEngine
 
                     if (decision == ProcessDecision.CloseAndContinue)
                     {
-                        progress?.Report(new CleanupProgress(rule.Name, "Fechando " + string.Join(", ", running.Select(r => r.ExecutableName)), i / (double)work.Count));
+                        progress?.Report(plan.At(index, rule.Name, "Fechando " + string.Join(", ", running.Select(r => r.ExecutableName)), 0));
                         await ProcessHelper.CloseAsync(rule.ProcessesToClose, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
                         log.Info($"Programas fechados para \"{rule.Name}\": {string.Join(", ", running.Select(r => r.ExecutableName))}");
                     }
@@ -235,9 +242,10 @@ public sealed class CleanupEngine
             CleanupRunResult result;
             try
             {
+                // Repasse direto (sem Progress<T>): o índice é o desta regra mesmo que o aviso chegue depois.
                 var ruleProgress = progress is null
                     ? null
-                    : new Progress<CleanupProgress>(p => progress.Report(p with { Fraction = (i + p.Fraction) / work.Count }));
+                    : new RelayProgress<CleanupProgress>(p => progress.Report(plan.At(index, p.RuleName, p.Detail, p.Fraction)));
                 result = await rule.CleanAsync(analysis, execution, ruleProgress, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
@@ -269,7 +277,13 @@ public sealed class CleanupEngine
             log.Info($"  {CleanupCategoryInfo.DisplayName(category)}: {ByteSize.Format(bytes)}");
         }
 
-        progress?.Report(new CleanupProgress("Concluído", summary.Headline, 1));
+        progress?.Report(plan.Completed("Concluído", summary.Headline));
         return summary;
+    }
+
+    /// <summary>IProgress que repassa na hora, na mesma thread.</summary>
+    private sealed class RelayProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 }

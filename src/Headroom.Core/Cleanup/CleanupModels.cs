@@ -149,4 +149,11 @@ public sealed class CleanupRunResult
     public int Errors => (Deletion?.Errors ?? 0) + (Success ? 0 : 1);
 }
 
-public sealed record CleanupProgress(string RuleName, string Detail, double Fraction);
+/// <summary>Progresso da análise ou da limpeza.</summary>
+/// <param name="Fraction">De 0 a 1.</param>
+/// <param name="BytesDone">Limpeza: tamanho (da análise) dos itens já processados, apagados ou pulados.</param>
+/// <param name="BytesTotal">Limpeza: tamanho de tudo o que foi selecionado (0 = sem tamanho conhecido).</param>
+/// <param name="StepsDone">Regras já concluídas.</param>
+/// <param name="StepsTotal">Total de regras (0 = não informado).</param>
+public sealed record CleanupProgress(string RuleName, string Detail, double Fraction,
+    long BytesDone = 0, long BytesTotal = 0, int StepsDone = 0, int StepsTotal = 0);

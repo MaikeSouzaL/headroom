@@ -45,10 +45,21 @@
 
             <TextBlock Text="{Binding TotalText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,0,0,8" />
 
-            <StackPanel Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8">
-                <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Minimum="0" Maximum="1" Height="6" Margin="0,4,0,0" />
-            </StackPanel>
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10"
+                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressPercentText}" FontSize="20" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.Name="Porcentagem concluída" />
+                        <TextBlock Text="{Binding ProgressTitle}" Style="{StaticResource BodyText}" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    </DockPanel>
+                    <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Minimum="0" Maximum="1" Height="10" Margin="0,8,0,8"
+                                 AutomationProperties.Name="Progresso" />
+                    <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                               ToolTip="{Binding ProgressText}" />
+                </StackPanel>
+            </Border>
 
             <!-- Resumo final -->
             <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10" BorderBrush="{DynamicResource SystemFillColorSuccessBrush}"

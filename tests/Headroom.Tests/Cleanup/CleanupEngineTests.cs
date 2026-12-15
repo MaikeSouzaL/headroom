@@ -4,6 +4,7 @@ using Headroom.Core.Cleanup.Catalog;
 using Headroom.Core.Cleanup.Deletion;
 using Headroom.Core.Cleanup.Rules;
 using Headroom.Core.Settings;
+using Headroom.Core.SystemTools;
 using Headroom.Tests.TestHelpers;
 
 namespace Headroom.Tests.Cleanup;
@@ -65,6 +66,84 @@ public class CleanupEngineTests
         Assert.Single(summary.SkippedRules);
     }
 
+    /// <summary>Limpa regras cujo "programa aberto" é este processo de teste, respondendo o aviso com <paramref name="answer"/>.</summary>
+    private static async Task<(int Asked, List<string> Cleaned, CleanupSummary Summary)> CleanWithOpenProgram(
+        ProcessAnswer answer, params (string Id, bool RequiresClosed)[] ruleSpecs)
+    {
+        using var logs = new TempDirectory();
+        var cleaned = new List<string>();
+        string current = Process.GetCurrentProcess().ProcessName + ".exe";
+        var rules = ruleSpecs.Select(s => (ICleanupRule)new ProcessRule(s.Id, cleaned, current, s.RequiresClosed)).ToList();
+        int asked = 0;
+        var prompt = new ProcessDecisionPrompt((_, _) =>
+        {
+            asked++;
+            return Task.FromResult(answer);
+        });
+
+        var engine = Engine();
+        var summary = await engine.CleanAsync(await engine.AnalyzeAsync(rules),
+            new CleanupRunOptions { CreateRestorePoint = false, LogDirectory = logs.Path, OnProcessesRunning = prompt.DecideAsync });
+        return (asked, cleaned, summary);
+    }
+
+    [Fact]
+    public async Task OpenProgram_ApplyToAll_Skip_AsksOnceAndSkipsTheRestOfTheRun()
+    {
+        var (asked, cleaned, summary) = await CleanWithOpenProgram(new ProcessAnswer(ProcessDecision.Skip, ApplyToAll: true),
+            ("a", false), ("b", false), ("c", true));
+
+        Assert.Equal(1, asked);
+        Assert.Empty(cleaned);
+        Assert.Equal(3, summary.SkippedRules.Count);
+    }
+
+    [Fact]
+    public async Task OpenProgram_ApplyToAll_ContinueWithout_NeverClosesForRulesThatRequireIt()
+    {
+        // "Continuar sem fechar" para todos: as regras que aceitam rodam; a que exige o programa fechado é pulada.
+        var (asked, cleaned, summary) = await CleanWithOpenProgram(new ProcessAnswer(ProcessDecision.ContinueWithout, ApplyToAll: true),
+            ("a", false), ("c", true), ("b", false));
+
+        Assert.Equal(1, asked);
+        Assert.Equal(new[] { "a", "b" }, cleaned.Order());
+        Assert.Single(summary.SkippedRules);
+    }
+
+    [Fact]
+    public async Task OpenProgram_WithoutApplyToAll_AsksForEachRule()
+    {
+        var (asked, cleaned, _) = await CleanWithOpenProgram(new ProcessAnswer(ProcessDecision.ContinueWithout, ApplyToAll: false),
+            ("a", false), ("b", false));
+
+        Assert.Equal(2, asked);
+        Assert.Equal(2, cleaned.Count);
+    }
+
+    [Fact]
+    public async Task OpenProgram_ApplyToAll_LastsOnlyForThatPrompt_ANewRunAsksAgain()
+    {
+        int asked = 0;
+        ProcessDecisionPrompt NewRun() => new((_, _) =>
+        {
+            asked++;
+            return Task.FromResult(new ProcessAnswer(ProcessDecision.Skip, ApplyToAll: true));
+        });
+        var rule = new ProcessRule("a", new List<string>(), "x.exe");
+        var running = new[] { new RunningProcessInfo("x.exe", 1, null) };
+
+        var first = NewRun();
+        await first.DecideAsync(rule, running);
+        await first.DecideAsync(rule, running);
+        Assert.Equal(ProcessDecision.Skip, first.Remembered);
+        Assert.Equal(1, asked);
+
+        var second = NewRun();
+        Assert.Null(second.Remembered);
+        await second.DecideAsync(rule, running);
+        Assert.Equal(2, asked);
+    }
+
     [Fact]
     public async Task Analyze_TurnsExceptionsIntoUnavailableResults()
     {
@@ -117,12 +196,12 @@ public class CleanupEngineTests
     {
         private readonly List<string> _log;
 
-        public ProcessRule(string id, List<string> log, string process)
+        public ProcessRule(string id, List<string> log, string process, bool requiresClosed = true)
             : base(id, CleanupCategory.Browsers, id, id, RiskLevel.Review)
         {
             _log = log;
             ProcessesToClose = [process];
-            RequiresProcessesClosed = true;
+            RequiresProcessesClosed = requiresClosed;
         }
 
         public override Task<CleanupAnalysis> AnalyzeAsync(CleanupContext context, CancellationToken cancellationToken) =>

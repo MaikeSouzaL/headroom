@@ -133,10 +133,13 @@ public abstract class CleanupRuleBase : ICleanupRule
 
         var mode = AlwaysPermanent ? DeletionMode.Permanent : execution.Mode;
         var targets = selected.Select(i => new DeletionTarget(i.Path, i.IsDirectory, i.Size)).ToList();
+
+        // Avanço pelo tamanho dos itens: uma pasta de 100 GB pesa mais que mil arquivos pequenos.
+        var prefix = CleanupProgressPlan.PrefixSums(targets.Select(t => t.EstimatedSize));
         var deletionProgress = progress is null
             ? null
             : new Progress<DeletionProgress>(p => progress.Report(new CleanupProgress(Name, p.CurrentPath,
-                p.TotalItems == 0 ? 1 : p.ProcessedItems / (double)p.TotalItems)));
+                CleanupProgressPlan.FractionBySize(prefix, p.ProcessedItems))));
 
         var deletion = await execution.Deleter.DeleteAsync(targets, new DeletionOptions
         {

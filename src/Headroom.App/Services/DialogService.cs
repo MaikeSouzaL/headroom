@@ -26,18 +26,58 @@ public sealed class DialogService
         return choice == DialogChoice.Primary;
     }
 
-    public async Task<DialogChoice> ChooseAsync(string title, string message, string primaryText,
-        string? secondaryText, string closeText = "Cancelar", bool danger = false)
+    public Task<DialogChoice> ChooseAsync(string title, string message, string primaryText,
+        string? secondaryText, string closeText = "Cancelar", bool danger = false) =>
+        ShowAsync(title, MessageText(message), primaryText, secondaryText, closeText, danger);
+
+    /// <summary>
+    /// Como <see cref="ChooseAsync"/>, com uma caixa de marcar abaixo da mensagem (ex.: "Aplicar para todos").
+    /// Fechar a janela no X conta como o botão de fechar.
+    /// </summary>
+    public async Task<(DialogChoice Choice, bool IsChecked)> ChooseWithCheckBoxAsync(string title, string message,
+        string checkBoxText, string primaryText, string? secondaryText, string closeText = "Cancelar")
     {
+        var checkBox = new System.Windows.Controls.CheckBox
+        {
+            Content = checkBoxText,
+            Margin = new Thickness(0, 16, 0, 0),
+        };
+        var content = new System.Windows.Controls.StackPanel();
+        content.Children.Add(MessageText(message));
+        content.Children.Add(checkBox);
+
+        var choice = await ShowAsync(title, content, primaryText, secondaryText, closeText, danger: false);
+        return (choice, checkBox.IsChecked == true);
+    }
+
+    private static System.Windows.Controls.TextBlock MessageText(string message) => new()
+    {
+        Text = message,
+        TextWrapping = TextWrapping.Wrap,
+        MaxWidth = MaxContentWidth,
+    };
+
+    private const double MaxContentWidth = 520;
+
+    /// <summary>
+    /// Largura do conteúdo com três botões: os botões dividem a largura da janela em partes iguais, e na largura
+    /// máxima padrão do MessageBox (~450) "Continuar sem fechar" saía cortado.
+    /// </summary>
+    private const double ThreeButtonMinWidth = 520;
+
+    private async Task<DialogChoice> ShowAsync(string title, FrameworkElement content, string primaryText,
+        string? secondaryText, string closeText, bool danger)
+    {
+        bool threeButtons = !string.IsNullOrEmpty(secondaryText);
+        if (threeButtons)
+        {
+            content.MinWidth = ThreeButtonMinWidth;
+        }
+
         var box = new MessageBox
         {
             Title = title,
-            Content = new System.Windows.Controls.TextBlock
-            {
-                Text = message,
-                TextWrapping = TextWrapping.Wrap,
-                MaxWidth = 520,
-            },
+            Content = content,
             PrimaryButtonText = primaryText,
             PrimaryButtonAppearance = danger ? ControlAppearance.Danger : ControlAppearance.Primary,
             CloseButtonText = closeText,
@@ -49,6 +89,7 @@ public sealed class DialogService
         {
             box.SecondaryButtonText = secondaryText;
             box.IsSecondaryButtonEnabled = true;
+            box.MaxWidth = ThreeButtonMinWidth + 120; // conteúdo + margens, sem cortar
         }
         else
         {
@@ -112,6 +153,19 @@ public sealed class DialogService
         }
 
         return dialog.ShowDialog(Owner) == true ? dialog.FolderName : null;
+    }
+
+    /// <summary>Seletor de vários arquivos (lista vazia se o usuário cancelar).</summary>
+    public IReadOnlyList<string> PickFiles(string title)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = title,
+            Multiselect = true,
+            CheckFileExists = true,
+        };
+
+        return dialog.ShowDialog(Owner) == true ? dialog.FileNames : [];
     }
 
     public string? SaveFile(string title, string filter, string defaultFileName)
