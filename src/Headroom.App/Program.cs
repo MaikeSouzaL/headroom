@@ -18,7 +18,14 @@ public static class Program
             return CliRunner.Run(options);
         }
 
-        var app = new App();
+        // Monitor na bandeja já rodando em outro processo: só traz a janela dele para a frente
+        // (--tray apenas confirma que ele existe; --window força uma janela nova, ex.: ao reiniciar como administrador).
+        if (!options.ForceWindow && Services.TrayService.SignalRunningHost(showWindow: !options.Tray))
+        {
+            return 0;
+        }
+
+        var app = new App { StartInTray = options.Tray };
         app.InitializeComponent();
         return app.Run();
     }

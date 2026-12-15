@@ -60,6 +60,11 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             [PageKind.Performance] = () => new PerformanceViewModel(services),
             [PageKind.Programs] = () => new ProgramsViewModel(services),
             [PageKind.Registry] = () => new RegistryViewModel(services),
+            [PageKind.Updates] = () => new UpdatesViewModel(services),
+            [PageKind.MenuServices] = () => new MenuServicesViewModel(services),
+            [PageKind.Extensions] = () => new ExtensionsViewModel(services),
+            [PageKind.SimilarImages] = () => new SimilarImagesViewModel(services),
+            [PageKind.Shredder] = () => new ShredderViewModel(services),
             [PageKind.History] = () => new HistoryViewModel(services),
             [PageKind.Settings] = () => new SettingsViewModel(services),
         };
@@ -78,6 +83,11 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
             new(PageKind.Performance, "Desempenho", SymbolRegular.TopSpeed24, "Limpar e otimizar", false),
             new(PageKind.Programs, "Programas", SymbolRegular.Apps24, "Limpar e otimizar", false),
             new(PageKind.Registry, "Registro", SymbolRegular.Database24, "Limpar e otimizar", false),
+            new(PageKind.Updates, "Atualizações", SymbolRegular.ArrowSync24, "Ferramentas", false),
+            new(PageKind.MenuServices, "Menu e serviços", SymbolRegular.WindowWrench24, "Ferramentas", false),
+            new(PageKind.Extensions, "Extensões", SymbolRegular.PuzzlePiece24, "Ferramentas", false),
+            new(PageKind.SimilarImages, "Fotos parecidas", SymbolRegular.ImageMultiple24, "Ferramentas", false),
+            new(PageKind.Shredder, "Triturador", SymbolRegular.DocumentDismiss24, "Ferramentas", false),
             new(PageKind.History, "Histórico", SymbolRegular.History24, "Aplicativo", false),
             new(PageKind.Settings, "Configurações", SymbolRegular.Settings24, "Aplicativo", false),
         };
@@ -137,6 +147,16 @@ public sealed partial class MainViewModel : ObservableObject, INavigator
         else
         {
             SelectedNavItem = item;
+        }
+    }
+
+    /// <summary>"Limpeza turbo agora" do ícone da bandeja: vai para o Início e começa (com confirmação).</summary>
+    public void StartTurboCleanup()
+    {
+        Navigate(PageKind.Home);
+        if (CurrentPage is HomeViewModel home && home.TurboCleanCommand.CanExecute(null))
+        {
+            home.TurboCleanCommand.Execute(null);
         }
     }
 

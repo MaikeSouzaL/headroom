@@ -16,6 +16,12 @@ public sealed class CommandLineOptions
     public bool Permanent { get; private set; }
     public bool Help { get; private set; }
     public string? ScanPath { get; private set; }
+
+    /// <summary>--tray: abre só o ícone na bandeja (monitor de espaço), sem mostrar a janela.</summary>
+    public bool Tray { get; private set; }
+
+    /// <summary>--window: abre a janela neste processo mesmo que o monitor já esteja rodando (ex.: ao reiniciar como administrador).</summary>
+    public bool ForceWindow { get; private set; }
     public List<string> Errors { get; } = new();
 
     /// <summary>Há algo para fazer sem abrir a janela principal.</summary>
@@ -31,6 +37,7 @@ public sealed class CommandLineOptions
                                                  rapida | completa | dev | gamer | personalizada
           Headroom.exe --scan <pasta|disco>    Escaneia e mostra um resumo no console.
           Headroom.exe --check-space           Verifica o espaço livre dos discos.
+          Headroom.exe --tray                  Abre só o monitor na bandeja (sem janela).
 
         Opções:
           --silent, -s       Não pergunta nada (programas abertos: arquivos em uso são pulados).
@@ -76,6 +83,14 @@ public sealed class CommandLineOptions
                 case "permanent":
                 case "permanente":
                     options.Permanent = true;
+                    break;
+                case "tray":
+                case "bandeja":
+                    options.Tray = true;
+                    break;
+                case "window":
+                case "janela":
+                    options.ForceWindow = true;
                     break;
                 case "scan":
                 case "escanear":

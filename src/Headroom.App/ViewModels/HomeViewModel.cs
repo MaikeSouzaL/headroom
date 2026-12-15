@@ -2,7 +2,10 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Headroom.App.Services;
+using Headroom.Core.Cleanup;
+using Headroom.Core.Cleanup.Deletion;
 using Headroom.Core.Drives;
+using Headroom.Core.History;
 using Headroom.Core.Formatting;
 using Headroom.Core.Scanning;
 using Wpf.Ui.Controls;
@@ -272,6 +275,124 @@ public sealed partial class HomeViewModel : ObservableObject, IPageActivated
         }
     }
 
+    // ---------- Limpeza turbo ----------
+
+    private CancellationTokenSource? _turboCts;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(TurboCleanCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CancelTurboCommand))]
+    private bool _isTurboRunning;
+
+    [ObservableProperty]
+    private string _turboStatus = string.Empty;
+
+    [ObservableProperty]
+    private string _turboPercentText = string.Empty;
+
+    [ObservableProperty]
+    private double _turboProgress;
+
+    /// <summary>Resultado da última limpeza turbo (barra verde abaixo do cartão).</summary>
+    [ObservableProperty]
+    private string? _turboResult;
+
+    private bool CanTurboClean() => !IsTurboRunning;
+
+    /// <summary>
+    /// Limpeza turbo: analisa só as limpezas seguras (sem escanear o disco), mostra quanto vai liberar e limpa.
+    /// Programas abertos não são fechados e a Lixeira não é esvaziada.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanTurboClean))]
+    private async Task TurboCleanAsync()
+    {
+        if (_services.TurboRunning)
+        {
+            await _services.Dialogs.InfoAsync("Limpeza turbo",
+                "A limpeza automática do monitor na bandeja está rodando agora. Tente de novo em alguns instantes.");
+            return;
+        }
+
+        _services.TurboRunning = true;
+        IsTurboRunning = true;
+        TurboResult = null;
+        _turboCts = new CancellationTokenSource();
+        var token = _turboCts.Token;
+        try
+        {
+            var turbo = new TurboCleanup(new CleanupContext(_services.Settings, _services.IsAdministrator, _services.Session.Result));
+            int analyzed = 0;
+            SetTurboProgress("Procurando temporários e caches…", 0);
+            var analysisProgress = new Progress<CleanupProgress>(p =>
+            {
+                // As regras são analisadas em paralelo e os avisos chegam fora de ordem: o contador só avança.
+                if (p.StepsDone > analyzed)
+                {
+                    analyzed = p.StepsDone;
+                    SetTurboProgress($"Procurando temporários e caches… ({analyzed} de {p.StepsTotal})",
+                        analyzed / (double)Math.Max(1, p.StepsTotal));
+                }
+            });
+
+            var plan = await turbo.AnalyzeAsync(_services.CreateRuleCatalog().Rules, analysisProgress, token);
+            if (plan.IsEmpty)
+            {
+                TurboResult = "Nada para limpar: temporários e caches já estão limpos.";
+                return;
+            }
+
+            var choice = await _services.Dialogs.ChooseAsync("Limpeza turbo",
+                $"Encontrei {ByteSize.Format(plan.TotalBytes)} em {plan.Analyses.Count} limpeza(s) segura(s):\n\n{plan.Describe()}\n\n" +
+                "Programas abertos não são fechados (o que estiver em uso é pulado) e a Lixeira não é esvaziada.\n\n" +
+                "Mandar para a Lixeira: dá para recuperar, mas o espaço só volta quando você esvaziá-la.\n" +
+                "Excluir de vez: libera o espaço na hora.",
+                "Mandar para a Lixeira", "Excluir de vez");
+            if (choice == DialogChoice.Cancel)
+            {
+                return;
+            }
+
+            var mode = choice == DialogChoice.Secondary ? DeletionMode.Permanent : DeletionMode.RecycleBin;
+            SetTurboProgress("Limpando…", 0);
+            var cleanProgress = new Progress<CleanupProgress>(p =>
+                SetTurboProgress(CleanupProgressText.CleaningTitle(p) + " — " + CleanupProgressText.CleaningDetail(p), p.Fraction));
+            var summary = await turbo.CleanAsync(plan, mode, _services.IsAdministrator, cleanProgress, token);
+
+            _ = Task.Run(() => _services.History.AddCleanup(new CleanupHistoryEntry(DateTime.Now, summary.TotalBytesFreed,
+                summary.BytesMovedToRecycleBin, summary.Results.Count, summary.TotalSkipped, summary.TotalErrors, summary.LogPath, "Limpeza turbo")));
+            TurboResult = summary.Headline +
+                          (summary.TotalSkipped > 0 ? $" {summary.TotalSkipped} item(ns) em uso foram pulados." : string.Empty) +
+                          (summary.TotalErrors > 0 ? $" {summary.TotalErrors} erro(s): veja o log em Histórico." : string.Empty);
+            RefreshDrives();
+        }
+        catch (OperationCanceledException)
+        {
+            TurboResult = "Limpeza turbo cancelada. O que já tinha sido limpo continua limpo.";
+            RefreshDrives();
+        }
+        catch (Exception ex)
+        {
+            await _services.Dialogs.ErrorAsync("Limpeza turbo", ex);
+        }
+        finally
+        {
+            _turboCts.Dispose();
+            _turboCts = null;
+            _services.TurboRunning = false;
+            IsTurboRunning = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsTurboRunning))]
+    private void CancelTurbo() => _turboCts?.Cancel();
+
+    private void SetTurboProgress(string status, double fraction)
+    {
+        TurboStatus = status;
+        TurboProgress = Math.Clamp(fraction, 0, 1);
+        TurboPercentText = CleanupProgressText.Percent(TurboProgress);
+    }
+
     private void UpdateLowSpaceWarning()
     {
         if (!_services.Settings.FreeSpaceAlertEnabled)
@@ -289,6 +410,6 @@ public sealed partial class HomeViewModel : ObservableObject, IPageActivated
         LowSpaceWarning = low.Count == 0
             ? null
             : $"{string.Join(", ", low)} — abaixo de {_services.Settings.FreeSpaceAlertPercent:0}%. " +
-              "Escaneie o disco ou use a Limpeza para liberar espaço.";
+              "Use a Limpeza turbo logo abaixo, ou escaneie o disco para ver o que ocupa espaço.";
     }
 }

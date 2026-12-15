@@ -1,0 +1,168 @@
+<UserControl x:Class="Headroom.App.Views.MenuServicesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:Headroom.App.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance vm:MenuServicesViewModel}">
+    <DockPanel Margin="4,0,4,8">
+        <StackPanel DockPanel.Dock="Top">
+            <DockPanel>
+                <ui:ProgressRing DockPanel.Dock="Right" IsIndeterminate="True" Width="20" Height="20" Margin="12,0,0,0"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="Menu e serviços" Style="{StaticResource PageTitle}" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,8"
+                       Text="Veja e desligue, sem apagar nada, as entradas do clique direito e os serviços que outros programas instalaram e deixam o PC lento. Tudo pode ser religado." />
+            <ui:InfoBar Title="Faltam permissões" IsOpen="True" IsClosable="False" Severity="Warning" Margin="0,0,0,8"
+                        Visibility="{Binding IsAdministrator, Converter={StaticResource BoolToVis}, ConverterParameter=inverse}"
+                        Message="Itens do menu definidos para todos os usuários (HKLM) e todos os serviços exigem administrador, e ficam desativados aqui. Use &quot;Reiniciar como administrador&quot; no menu lateral." />
+        </StackPanel>
+
+        <TabControl SelectedIndex="{Binding SelectedTab}">
+            <!-- ================= MENU DE CONTEXTO ================= -->
+            <TabItem Header="Menu de contexto">
+                <DockPanel Margin="0,8,0,0">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <ui:TextBox PlaceholderText="Buscar item ou programa…" Width="260" Margin="0,0,12,8" Icon="{ui:SymbolIcon Search24}"
+                                    Text="{Binding MenuSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                                    AutomationProperties.Name="Buscar item do menu de contexto" />
+                        <ui:ToggleSwitch Content="Mostrar itens do Windows (somente leitura)" IsChecked="{Binding ShowWindowsMenuItems}"
+                                         Margin="0,0,16,8" VerticalAlignment="Center" />
+                        <ui:Button Content="Atualizar" Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding RefreshAllCommand}" Margin="0,0,8,8" />
+                        <ui:Button Content="Reiniciar o Explorer" Icon="{ui:SymbolIcon ArrowSync24}" Command="{Binding RestartExplorerCommand}"
+                                   Appearance="Primary" Margin="0,0,0,8" />
+                    </WrapPanel>
+                    <ui:InfoBar DockPanel.Dock="Top" Title="Falta reiniciar o Explorer" IsOpen="True" IsClosable="False" Severity="Informational" Margin="0,0,0,8"
+                                Visibility="{Binding NeedsExplorerRestart, Converter={StaticResource BoolToVis}}"
+                                Message="A mudança só aparece no clique direito depois de reiniciar o Explorer (botão acima)." />
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding MenuSummary}" Style="{StaticResource BodyText}" Margin="0,0,0,8" TextWrapping="Wrap" />
+
+                    <DataGrid ItemsSource="{Binding MenuView}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column"
+                              GridLinesVisibility="None" SelectionMode="Single" EnableRowVirtualization="True" IsReadOnly="True"
+                              AutomationProperties.Name="Itens do menu de contexto">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Ativo" Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ContextMenuRowViewModel}">
+                                        <ui:ToggleSwitch IsChecked="{Binding IsEnabled, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"
+                                                         IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Name}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Item" Width="3*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ContextMenuRowViewModel}">
+                                        <StackPanel ToolTip="{Binding Detail}" Margin="0,2">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}"
+                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                       Visibility="{Binding Note, Converter={StaticResource NullToVis}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Aparece em" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ContextMenuRowViewModel}">
+                                        <TextBlock Text="{Binding Locations}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Programa" Width="*">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ContextMenuRowViewModel}">
+                                        <StackPanel Margin="0,2">
+                                            <TextBlock Text="{Binding Program}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding KindText}" Style="{StaticResource Caption}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="" Width="50">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ContextMenuRowViewModel}">
+                                        <ui:Button Icon="{ui:SymbolIcon FolderOpen24}" Appearance="Transparent" ToolTip="Abrir local do arquivo"
+                                                   Command="{Binding DataContext.OpenLocationCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                   CommandParameter="{Binding}" AutomationProperties.Name="Abrir local do arquivo" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ================= SERVIÇOS ================= -->
+            <TabItem Header="Serviços">
+                <DockPanel Margin="0,8,0,0">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <ui:TextBox PlaceholderText="Buscar serviço, descrição ou empresa…" Width="300" Margin="0,0,12,8" Icon="{ui:SymbolIcon Search24}"
+                                    Text="{Binding ServiceSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                                    AutomationProperties.Name="Buscar serviço" />
+                        <ui:ToggleSwitch Content="Mostrar serviços do Windows (somente leitura)" IsChecked="{Binding ShowWindowsServices}"
+                                         Margin="0,0,16,8" VerticalAlignment="Center" />
+                        <ui:Button Content="Atualizar" Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding RefreshAllCommand}" Margin="0,0,0,8" />
+                    </WrapPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding ServicesSummary}" Style="{StaticResource BodyText}" Margin="0,0,0,8" TextWrapping="Wrap" />
+
+                    <DataGrid ItemsSource="{Binding ServicesView}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column"
+                              GridLinesVisibility="None" SelectionMode="Single" EnableRowVirtualization="True"
+                              AutomationProperties.Name="Serviços">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Serviço" Width="3*" IsReadOnly="True">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ServiceRowViewModel}">
+                                        <StackPanel ToolTip="{Binding Detail}" Margin="0,2">
+                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}"
+                                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                       Visibility="{Binding Note, Converter={StaticResource NullToVis}}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Empresa" Width="*" IsReadOnly="True">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ServiceRowViewModel}">
+                                        <TextBlock Text="{Binding Company}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,2" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Estado" Binding="{Binding StatusText}" Width="110" IsReadOnly="True" />
+                            <DataGridTemplateColumn Header="Início" Width="190">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ServiceRowViewModel}">
+                                        <ComboBox ItemsSource="{x:Static vm:ServiceRowViewModel.StartTypeOptions}" DisplayMemberPath="Text"
+                                                  SelectedValuePath="Value" SelectedValue="{Binding SelectedStartType, Mode=TwoWay}"
+                                                  IsEnabled="{Binding CanChange}" Margin="0,2" HorizontalAlignment="Stretch"
+                                                  AutomationProperties.Name="Tipo de início" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Ações" Width="*" MinWidth="200">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ServiceRowViewModel}">
+                                        <StackPanel Margin="0,2">
+                                            <ui:Button Content="{Binding RunActionText}" IsEnabled="{Binding CanToggleRun}" HorizontalAlignment="Left"
+                                                       Command="{Binding DataContext.ToggleRunCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       CommandParameter="{Binding}" />
+                                            <ui:Button Content="{Binding OriginalText}" Icon="{ui:SymbolIcon ArrowUndo24}" Margin="0,4,0,0" HorizontalAlignment="Left"
+                                                       Visibility="{Binding HasOriginal, Converter={StaticResource BoolToVis}}"
+                                                       Command="{Binding DataContext.RestoreOriginalCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

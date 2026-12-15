@@ -55,6 +55,21 @@
         <DataTemplate DataType="{x:Type vm:RegistryViewModel}">
             <views:RegistryView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:UpdatesViewModel}">
+            <views:UpdatesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MenuServicesViewModel}">
+            <views:MenuServicesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ExtensionsViewModel}">
+            <views:ExtensionsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SimilarImagesViewModel}">
+            <views:SimilarImagesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ShredderViewModel}">
+            <views:ShredderView />
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
             <views:HistoryView />
         </DataTemplate>

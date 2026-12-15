@@ -69,9 +69,10 @@ public sealed class ShellService
             {
                 UseShellExecute = true,
                 Verb = "runas",
-                Arguments = arguments ?? string.Empty,
+                // --window: abre a janela no processo elevado mesmo que o monitor na bandeja ainda esteja rodando.
+                Arguments = arguments ?? "--window",
             });
-            Application.Current.Shutdown();
+            ((App)Application.Current).ExitApp();
             return true;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)

@@ -139,6 +139,12 @@
                         <TextBlock Text="Limite de espaço livre (%)" Style="{StaticResource Label}" />
                         <ui:NumberBox Value="{Binding FreeSpaceAlertPercent}" Minimum="1" Maximum="50" SmallChange="1" Width="160" HorizontalAlignment="Left" />
                     </DockPanel>
+                    <ui:ToggleSwitch Content="Monitor na bandeja: iniciar com o Windows e vigiar o espaço livre a cada 5 minutos"
+                                     IsChecked="{Binding TrayMonitorEnabled}" Margin="0,12,0,0" />
+                    <ui:ToggleSwitch Content="Limpeza turbo automática quando o disco do sistema passar do limite (no máximo 1 vez por dia; exclui de vez, sem passar pela Lixeira)"
+                                     IsChecked="{Binding AutoCleanOnLowSpace}" IsEnabled="{Binding TrayMonitorEnabled}" Margin="0,8,0,0" />
+                    <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
+                               Text="Com o monitor ligado, o ícone fica ao lado do relógio: clique para abrir, botão direito para ver o espaço livre e rodar a limpeza turbo. Fechar a janela deixa o Headroom na bandeja; para encerrar, use Sair no menu do ícone. Vale ao clicar em Salvar ou Aplicar agendamento." />
                     <ui:Button Content="Aplicar agendamento" Icon="{ui:SymbolIcon CalendarClock24}" Command="{Binding ApplyScheduleCommand}" Margin="0,8,0,0" />
                     <TextBlock Text="{Binding ScheduleStatus}" Style="{StaticResource Caption}" Margin="0,8,0,0" />
                     <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"

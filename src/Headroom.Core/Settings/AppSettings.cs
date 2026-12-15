@@ -61,6 +61,12 @@ public sealed class AppSettings
     public bool FreeSpaceAlertEnabled { get; set; } = true;
     public double FreeSpaceAlertPercent { get; set; } = 10;
 
+    /// <summary>Ícone na bandeja: inicia com o Windows, vigia o espaço livre e mantém o app aberto ao fechar a janela.</summary>
+    public bool TrayMonitorEnabled { get; set; }
+
+    /// <summary>Monitor na bandeja: roda a limpeza turbo (exclusão definitiva) quando o disco do sistema fica abaixo do limite.</summary>
+    public bool AutoCleanOnLowSpace { get; set; }
+
     /// <summary>Perfil de limpeza selecionado por último.</summary>
     public string SelectedProfileId { get; set; } = "rapida";
 

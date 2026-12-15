@@ -14,6 +14,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Decodificação de imagens (WIC) em tamanho reduzido para as "Fotos parecidas". Só a referência de framework:
+         sem UseWPF, para não mexer nos usings implícitos nem gerar XAML no Core. -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Headroom.Tests" />
   </ItemGroup>
 

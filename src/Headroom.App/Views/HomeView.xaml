@@ -36,6 +36,38 @@
                         IsOpen="True" IsClosable="True" Margin="0,0,0,12"
                         Visibility="{Binding LowSpaceWarning, Converter={StaticResource NullToVis}}" />
 
+            <!-- Limpeza turbo em 1 clique -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Flash24" FontSize="28" Margin="0,0,16,0"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                            <ui:Button Content="Cancelar" Icon="{ui:SymbolIcon Dismiss24}" Command="{Binding CancelTurboCommand}" Margin="0,0,8,0"
+                                       Visibility="{Binding IsTurboRunning, Converter={StaticResource BoolToVis}}" />
+                            <ui:Button Content="Limpeza turbo" Icon="{ui:SymbolIcon Flash24}" Appearance="Primary" Padding="20,8"
+                                       Command="{Binding TurboCleanCommand}" AutomationProperties.Name="Limpeza turbo"
+                                       ToolTip="Procura temporários e caches, mostra quanto vai liberar e limpa depois que você confirmar" />
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Limpeza turbo em 1 clique" FontWeight="SemiBold" Style="{StaticResource BodyText}" />
+                            <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                       Text="Temporários, caches e restos do Windows e dos seus programas, sem escanear o disco. Você vê quanto vai liberar antes de confirmar; programas abertos não são fechados e a Lixeira não é esvaziada." />
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel Margin="44,12,0,0" Visibility="{Binding IsTurboRunning, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding TurboPercentText}" Style="{StaticResource Caption}" Margin="12,0,0,0" />
+                            <TextBlock Text="{Binding TurboStatus}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <ProgressBar Value="{Binding TurboProgress, Mode=OneWay}" Style="{StaticResource UsageBar}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <ui:InfoBar Title="Limpeza turbo" Message="{Binding TurboResult}" Severity="Success"
+                        IsOpen="True" IsClosable="False" Margin="0,0,0,12"
+                        Visibility="{Binding TurboResult, Converter={StaticResource NullToVis}}" />
+
             <DockPanel Margin="0,4,0,8">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <ui:Button Icon="{ui:SymbolIcon CheckmarkCircle24}" Content="Marcar todos" Appearance="Transparent"

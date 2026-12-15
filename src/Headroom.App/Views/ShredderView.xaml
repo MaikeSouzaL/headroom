@@ -1,0 +1,157 @@
+<UserControl x:Class="Headroom.App.Views.ShredderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:Headroom.App.ViewModels"
+             mc:Ignorable="d"
+             AllowDrop="True"
+             d:DataContext="{d:DesignInstance vm:ShredderViewModel}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="4,0,12,16">
+            <TextBlock Text="Triturador" Style="{StaticResource PageTitle}" />
+            <TextBlock Style="{StaticResource PageSubtitle}" Margin="0,0,0,12"
+                       Text="Apague arquivos de forma que não possam ser recuperados, ou limpe o espaço livre de um disco para que o que já foi apagado também não volte." />
+
+            <!-- Seção 1: triturar arquivos e pastas -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="Triturar arquivos e pastas" Style="{StaticResource SectionTitle}" Margin="0,0,0,2" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="Cada arquivo é sobrescrito, renomeado e apagado de vez. Não vai para a Lixeira e não dá para desfazer." />
+
+                    <Border BorderThickness="1" CornerRadius="8" Padding="16,14"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                            Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
+                        <DockPanel>
+                            <ui:SymbolIcon DockPanel.Dock="Left" Symbol="ArrowDownload24" FontSize="26" Margin="0,0,14,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <ui:Button Content="Adicionar arquivos" Icon="{ui:SymbolIcon Document24}" Margin="8,0,0,0"
+                                           Command="{Binding AddFilesCommand}" />
+                                <ui:Button Content="Adicionar pasta" Icon="{ui:SymbolIcon FolderAdd24}" Margin="8,0,0,0"
+                                           Command="{Binding AddFolderCommand}" />
+                            </WrapPanel>
+                            <TextBlock Style="{StaticResource BodyText}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Text="Arraste arquivos e pastas para esta página ou use os botões." />
+                        </DockPanel>
+                    </Border>
+
+                    <TextBlock Text="{Binding AddNotice}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Foreground="{StaticResource RiskReviewBrush}"
+                               Visibility="{Binding AddNotice, Converter={StaticResource NullToVis}}" />
+
+                    <DockPanel Margin="0,12,0,6">
+                        <ui:Button DockPanel.Dock="Right" Content="Limpar lista" Appearance="Transparent" Padding="8,4"
+                                   Command="{Binding ClearItemsCommand}" Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding ItemsSummary}" Style="{StaticResource BodyText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <ListBox ItemsSource="{Binding Items}" MaxHeight="260" BorderThickness="0" Background="Transparent"
+                             Visibility="{Binding HasItems, Converter={StaticResource BoolToVis}}"
+                             AutomationProperties.Name="Itens a triturar">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:ShredItemViewModel}">
+                                <DockPanel Margin="0,2">
+                                    <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Dismiss24}" Appearance="Transparent" Padding="4"
+                                               ToolTip="Tirar da lista" AutomationProperties.Name="Tirar da lista"
+                                               IsEnabled="{Binding DataContext.CanEditList, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                               Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                               CommandParameter="{Binding}" />
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" Style="{StaticResource BodyText}" Width="110"
+                                               TextAlignment="Right" VerticalAlignment="Center" Margin="8,0" />
+                                    <ui:SymbolIcon DockPanel.Dock="Left" Margin="0,0,10,0" VerticalAlignment="Center">
+                                        <ui:SymbolIcon.Style>
+                                            <Style TargetType="ui:SymbolIcon">
+                                                <Setter Property="Symbol" Value="Document24" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsDirectory}" Value="True">
+                                                        <Setter Property="Symbol" Value="Folder24" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:SymbolIcon.Style>
+                                    </ui:SymbolIcon>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding FullPath}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="NoWrap" ToolTip="{Binding FullPath}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock Text="Passagens" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        <ComboBox ItemsSource="{Binding PassesOptions}" SelectedIndex="{Binding PassesIndex}" Width="340"
+                                  IsEnabled="{Binding CanEditList}" AutomationProperties.Name="Número de passagens" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ui:Button Content="Triturar" Icon="{ui:SymbolIcon Delete24}" Appearance="Danger" Command="{Binding ShredCommand}" />
+                        <ui:Button Content="Cancelar" Icon="{ui:SymbolIcon Dismiss24}" Margin="8,0,0,0" Command="{Binding CancelShredCommand}"
+                                   Visibility="{Binding IsShredding, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,12,0,0" Visibility="{Binding IsShredding, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding ShredPercentText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="8,0,0,0" />
+                            <ProgressBar Minimum="0" Maximum="1" Value="{Binding ShredFraction, Mode=OneWay}" Height="6" VerticalAlignment="Center"
+                                         AutomationProperties.Name="Progresso da trituração" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding ShredStatus}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,4,0,0" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding ShredSummary}" Style="{StaticResource BodyText}" TextWrapping="Wrap" Margin="0,12,0,0"
+                               Visibility="{Binding ShredSummary, Converter={StaticResource NullToVis}}" />
+                    <TextBlock Text="{Binding ShredWarnings}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Foreground="{StaticResource RiskReviewBrush}"
+                               Visibility="{Binding ShredWarnings, Converter={StaticResource NullToVis}}" />
+
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,12,0,0"
+                               Text="Em SSDs a sobrescrita não é garantida (nivelamento de desgaste). Pastas e arquivos do sistema são recusados, links nunca são seguidos, e arquivos em uso ou com mais de um nome (hardlink) são pulados." />
+                </StackPanel>
+            </Border>
+
+            <!-- Seção 2: limpar espaço livre -->
+            <Border Style="{StaticResource CardBorder}">
+                <StackPanel>
+                    <TextBlock Text="Limpar espaço livre" Style="{StaticResource SectionTitle}" Margin="0,0,0,2" />
+                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,10"
+                               Text="Grava dados temporários em todo o espaço livre do disco e depois os apaga, para que arquivos já excluídos não possam ser recuperados. Seus arquivos não são alterados." />
+
+                    <DockPanel>
+                        <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon ArrowClockwise24}" Appearance="Transparent" Margin="8,0,0,0"
+                                   ToolTip="Atualizar discos" AutomationProperties.Name="Atualizar discos" Command="{Binding RefreshDrivesCommand}" />
+                        <ComboBox ItemsSource="{Binding Drives}" SelectedItem="{Binding SelectedDrive}" DisplayMemberPath="Display"
+                                  IsEnabled="{Binding CanChooseDrive}" HorizontalAlignment="Left" Width="440"
+                                  AutomationProperties.Name="Disco a limpar" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding WipeEstimate}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <TextBlock Text="{Binding WipeNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Foreground="{StaticResource RiskReviewBrush}" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <ui:Button Content="Limpar espaço livre" Icon="{ui:SymbolIcon EraserTool24}" Appearance="Primary" Command="{Binding StartWipeCommand}" />
+                        <ui:Button Content="Cancelar" Icon="{ui:SymbolIcon Dismiss24}" Margin="8,0,0,0" Command="{Binding CancelWipeCommand}"
+                                   Visibility="{Binding IsWiping, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+
+                    <StackPanel Margin="0,12,0,0" Visibility="{Binding IsWiping, Converter={StaticResource BoolToVis}}">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding WipePercentText}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="8,0,0,0" />
+                            <ProgressBar Minimum="0" Maximum="1" Value="{Binding WipeFraction, Mode=OneWay}" Height="6" VerticalAlignment="Center"
+                                         AutomationProperties.Name="Progresso da limpeza de espaço livre" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding WipeStatus}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding WipeSummary}" Style="{StaticResource BodyText}" TextWrapping="Wrap" Margin="0,12,0,0"
+                               Visibility="{Binding WipeSummary, Converter={StaticResource NullToVis}}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

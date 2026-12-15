@@ -17,6 +17,9 @@ public static class AppPaths
     public static string SettingsFile => Path.Combine(DataDirectory, "settings.json");
     public static string HistoryFile => Path.Combine(DataDirectory, "historico.json");
 
+    /// <summary>Cache dos hashes das "Fotos parecidas" (caminho + tamanho + data → hash).</summary>
+    public static string SimilarImagesCacheFile => Path.Combine(DataDirectory, "fotos-parecidas-cache.bin");
+
     /// <summary>Regras JSON distribuídas com o app (pasta Rules ao lado do executável).</summary>
     public static string BuiltInRulesDirectory => Path.Combine(AppContext.BaseDirectory, "Rules");
 

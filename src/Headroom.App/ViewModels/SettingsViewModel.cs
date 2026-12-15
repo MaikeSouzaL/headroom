@@ -20,6 +20,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageActivated
     public SettingsViewModel(AppServices services)
     {
         _services = services;
+        Profiles = CleanupProfiles.All(services.Settings.CustomProfileRuleIds);
         Load();
     }
 
@@ -35,7 +36,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageActivated
         new(ScheduleFrequency.Daily, "Diária"), new(ScheduleFrequency.Weekly, "Semanal (segunda-feira)"), new(ScheduleFrequency.Monthly, "Mensal (dia 1)"),
     ];
 
-    public IReadOnlyList<CleanupProfile> Profiles => CleanupProfiles.All(_services.Settings.CustomProfileRuleIds);
+    /// <summary>Criada uma vez: uma lista nova a cada leitura deixava a caixa "Perfil" vazia (o item escolhido não estava na lista).</summary>
+    public IReadOnlyList<CleanupProfile> Profiles { get; }
 
     public ObservableCollection<string> ExcludedPaths { get; } = new();
     public ObservableCollection<string> DevProjectRoots { get; } = new();
@@ -54,6 +56,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageActivated
     [ObservableProperty] private bool _createRestorePoint;
     [ObservableProperty] private bool _freeSpaceAlertEnabled;
     [ObservableProperty] private double _freeSpaceAlertPercent;
+    [ObservableProperty] private bool _trayMonitorEnabled;
+    [ObservableProperty] private bool _autoCleanOnLowSpace;
     [ObservableProperty] private bool _scheduleEnabled;
     [ObservableProperty] private Choice<ScheduleFrequency>? _selectedFrequency;
     [ObservableProperty] private string _scheduleTime = "10:00";
@@ -133,6 +137,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageActivated
         OpenLastAnalysisOnStart = s.OpenLastAnalysisOnStart;
         FreeSpaceAlertEnabled = s.FreeSpaceAlertEnabled;
         FreeSpaceAlertPercent = s.FreeSpaceAlertPercent;
+        TrayMonitorEnabled = s.TrayMonitorEnabled;
+        AutoCleanOnLowSpace = s.AutoCleanOnLowSpace;
         ScheduleEnabled = s.ScheduleEnabled;
         SelectedFrequency = Frequencies.First(f => f.Value == s.ScheduleFrequency);
         ScheduleTime = s.ScheduleTime;
@@ -178,6 +184,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IPageActivated
         s.OpenLastAnalysisOnStart = OpenLastAnalysisOnStart;
         s.FreeSpaceAlertEnabled = FreeSpaceAlertEnabled;
         s.FreeSpaceAlertPercent = Math.Clamp(FreeSpaceAlertPercent, 1, 50);
+        s.TrayMonitorEnabled = TrayMonitorEnabled;
+        s.AutoCleanOnLowSpace = TrayMonitorEnabled && AutoCleanOnLowSpace;
         s.ScheduleEnabled = ScheduleEnabled;
         s.ScheduleFrequency = SelectedFrequency?.Value ?? ScheduleFrequency.Weekly;
         s.ScheduleTime = TimeOnly.TryParse(ScheduleTime, out var t) ? t.ToString("HH:mm") : "10:00";

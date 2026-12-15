@@ -17,6 +17,11 @@ public enum PageKind
     Performance,
     Programs,
     Registry,
+    Updates,
+    MenuServices,
+    Extensions,
+    SimilarImages,
+    Shredder,
     History,
     Settings,
 }
@@ -56,6 +61,9 @@ public sealed class AppServices
         Core.Cleanup.Catalog.RuleCatalog.Create(Settings, IsAdministrator);
 
     public INavigator Navigator { get; set; } = null!;
+
+    /// <summary>Uma limpeza turbo (da tela inicial ou automática da bandeja) está rodando.</summary>
+    public bool TurboRunning { get; set; }
 
     /// <summary>Disparado depois que as configurações são salvas.</summary>
     public event EventHandler? SettingsChanged;
